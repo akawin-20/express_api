@@ -42,6 +42,8 @@ def View_Expenses():
 
 @app.post("/expenses")
 def Add_Expense(item: ExpenseCreate):
+    if not item.title.strip():
+        raise HTTPException(400, detail="Title must not be empty")
     if item.amount <= 0:
         raise HTTPException(400, detail="Amount must be greater than 0")
     if item.type not in ("income", "expense"):
@@ -71,6 +73,34 @@ def View_Summary():
         "total_expense": row["total_expense"],
         "balance": row["total_income"] - row["total_expense"]
     }
+
+@app.get("/expenses/filter")
+def Filter_Expenses(type: str):
+    if type not in ("income", "expense"):
+        raise HTTPException(400, detail="Type must be income or expense")
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM expenses WHERE type = ?", (type,)).fetchall()
+    conn.close()
+    return rows
+
+@app.put("/expenses/{expense_id}")
+def Update_Expense(expense_id: int, item: ExpenseCreate):
+    if not item.title.strip():
+        raise HTTPException(400, detail="Title must not be empty")
+    if item.amount <= 0:
+        raise HTTPException(400, detail="Amount must be greater than 0")
+    if item.type not in ("income", "expense"):
+        raise HTTPException(400, detail="Type must be income or expense")
+    conn = get_db()
+    cursor = conn.execute(
+        "UPDATE expenses SET title = ?, amount = ?, type = ? WHERE id = ?",
+        (item.title, item.amount, item.type, expense_id)
+    )
+    conn.commit()
+    conn.close()
+    if cursor.rowcount == 0:
+        raise HTTPException(404, detail="Expense not found")
+    return {"message": "Updated!"}
 
 @app.delete("/expenses/{expense_id}")
 def Delete_Expense(expense_id: int):
